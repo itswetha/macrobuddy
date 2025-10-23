@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Lock, Shield, CheckCircle, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const LandingPage = () => {
   const [username, setUsername] = useState('')
@@ -9,25 +10,27 @@ const LandingPage = () => {
   const [isLoading, setIsLoading] = useState(false)
   const [vaultOpen, setVaultOpen] = useState(false)
   const navigate = useNavigate()
+  const { state, login } = useAppState()
 
-  const recentActivity = [
-    { type: 'success', time: '2 min ago', action: 'Login successful' },
-    { type: 'success', time: '1 hour ago', action: 'Login successful' },
-    { type: 'error', time: '3 hours ago', action: 'Failed login attempt' },
-    { type: 'success', time: 'Yesterday', action: 'Login successful' },
-  ]
+  const recentActivity = state.auth.activity.length
+    ? state.auth.activity
+    : [
+        { type: 'success', time: 'Yesterday', action: 'Welcome to MacroBuddy' },
+      ]
 
   const handleLogin = async (e) => {
     e.preventDefault()
     setIsLoading(true)
-    
-    // Simulate login process
+    const res = login(username, password)
     setTimeout(() => {
-      setVaultOpen(true)
-      setTimeout(() => {
-        navigate('/dashboard')
-      }, 1000)
-    }, 1500)
+      if (res.ok) {
+        setVaultOpen(true)
+        setTimeout(() => navigate('/dashboard'), 800)
+      } else {
+        setIsLoading(false)
+        alert(res.message || 'Login failed')
+      }
+    }, 800)
   }
 
   return (

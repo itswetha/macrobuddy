@@ -1,70 +1,106 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, Plus, Edit3, Trash2, Clock, TrendingUp } from 'lucide-react'
+import { ArrowLeft, Plus, Edit3, Trash2, Clock, TrendingUp, X, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const MealDiary = () => {
   const navigate = useNavigate()
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+  const { state, addMeal, removeMeal, addFoodToMeal, computeTotalsForDate } = useAppState()
 
-  // Sample meal data
-  const [meals, setMeals] = useState([
-    {
-      id: 1,
-      time: '08:00',
-      type: 'breakfast',
-      foods: [
-        { name: 'Oatmeal', calories: 300, protein: 10, carbs: 54, fats: 6 },
-        { name: 'Banana', calories: 89, protein: 1, carbs: 23, fats: 0.3 },
-        { name: 'Almonds', calories: 164, protein: 6, carbs: 6, fats: 14 }
-      ],
-      totalCalories: 553,
-      totalProtein: 17,
-      totalCarbs: 83,
-      totalFats: 20.3
-    },
-    {
-      id: 2,
-      time: '12:30',
-      type: 'lunch',
-      foods: [
-        { name: 'Grilled Chicken', calories: 231, protein: 43, carbs: 0, fats: 5 },
-        { name: 'Brown Rice', calories: 111, protein: 3, carbs: 23, fats: 1 },
-        { name: 'Broccoli', calories: 34, protein: 3, carbs: 7, fats: 0.4 }
-      ],
-      totalCalories: 376,
-      totalProtein: 49,
-      totalCarbs: 30,
-      totalFats: 6.4
-    },
-    {
-      id: 3,
-      time: '15:00',
-      type: 'snack',
-      foods: [
-        { name: 'Greek Yogurt', calories: 100, protein: 17, carbs: 6, fats: 0.4 },
-        { name: 'Berries', calories: 50, protein: 1, carbs: 12, fats: 0.5 }
-      ],
-      totalCalories: 150,
-      totalProtein: 18,
-      totalCarbs: 18,
-      totalFats: 0.9
-    },
-    {
-      id: 4,
-      time: '19:00',
-      type: 'dinner',
-      foods: [
-        { name: 'Salmon', calories: 208, protein: 25, carbs: 0, fats: 12 },
-        { name: 'Sweet Potato', calories: 86, protein: 2, carbs: 20, fats: 0.1 },
-        { name: 'Asparagus', calories: 20, protein: 2, carbs: 4, fats: 0.2 }
-      ],
-      totalCalories: 314,
-      totalProtein: 29,
-      totalCarbs: 24,
-      totalFats: 12.3
+  // Add Meal modal state
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [newMealType, setNewMealType] = useState('breakfast')
+  const [foodSearch, setFoodSearch] = useState('')
+  const [selectedItems, setSelectedItems] = useState([]) // {id,name,calories,protein,carbs,fats,grams}
+
+  // Food database (per 100g)
+  const foodDatabase = [
+    { id: 1, name: 'Chicken Breast', calories: 165, protein: 31, carbs: 0, fats: 3.6, emoji: '🍗' },
+    { id: 2, name: 'Brown Rice', calories: 111, protein: 2.6, carbs: 23, fats: 0.9, emoji: '🍚' },
+    { id: 3, name: 'Broccoli', calories: 34, protein: 2.8, carbs: 7, fats: 0.4, emoji: '🥦' },
+    { id: 4, name: 'Salmon', calories: 208, protein: 25, carbs: 0, fats: 12, emoji: '🐟' },
+    { id: 5, name: 'Sweet Potato', calories: 86, protein: 1.6, carbs: 20, fats: 0.1, emoji: '🍠' },
+    { id: 6, name: 'Avocado', calories: 160, protein: 2, carbs: 9, fats: 15, emoji: '🥑' },
+    { id: 7, name: 'Eggs', calories: 155, protein: 13, carbs: 1.1, fats: 11, emoji: '🥚' },
+    { id: 8, name: 'Quinoa', calories: 120, protein: 4.4, carbs: 22, fats: 1.9, emoji: '🌾' },
+    { id: 9, name: 'Greek Yogurt', calories: 59, protein: 10, carbs: 3.6, fats: 0.4, emoji: '🥛' },
+    { id: 10, name: 'Almonds', calories: 579, protein: 21, carbs: 22, fats: 50, emoji: '🥜' },
+    { id: 11, name: 'Banana', calories: 89, protein: 1.1, carbs: 23, fats: 0.3, emoji: '🍌' },
+    { id: 12, name: 'Spinach', calories: 23, protein: 2.9, carbs: 3.6, fats: 0.4, emoji: '🥬' },
+    // South Indian foods (per 100g, approximate)
+    { id: 101, name: 'Idli', calories: 128, protein: 4.0, carbs: 27.0, fats: 0.4, emoji: '🫓' },
+    { id: 102, name: 'Plain Dosa', calories: 168, protein: 3.9, carbs: 30.0, fats: 3.7, emoji: '🥞' },
+    { id: 103, name: 'Masala Dosa (filling only)', calories: 185, protein: 4.0, carbs: 24.0, fats: 7.0, emoji: '🥔' },
+    { id: 104, name: 'Sambar', calories: 65, protein: 3.0, carbs: 10.0, fats: 1.2, emoji: '🍲' },
+    { id: 105, name: 'Coconut Chutney', calories: 180, protein: 2.0, carbs: 6.0, fats: 16.0, emoji: '🥥' },
+    { id: 106, name: 'Upma', calories: 155, protein: 4.0, carbs: 28.0, fats: 3.0, emoji: '🍚' },
+    { id: 107, name: 'Ven Pongal', calories: 155, protein: 3.8, carbs: 22.0, fats: 5.0, emoji: '🍚' },
+    { id: 108, name: 'Lemon Rice', calories: 190, protein: 3.5, carbs: 33.0, fats: 4.5, emoji: '🍋' },
+    { id: 109, name: 'Curd Rice', calories: 154, protein: 3.6, carbs: 25.0, fats: 3.5, emoji: '🍚' },
+    { id: 110, name: 'Rasam', calories: 30, protein: 1.5, carbs: 5.0, fats: 0.5, emoji: '🥣' },
+    { id: 111, name: 'Medu Vada', calories: 262, protein: 6.0, carbs: 28.0, fats: 14.0, emoji: '🍩' },
+    { id: 112, name: 'Uttapam (plain)', calories: 160, protein: 4.0, carbs: 30.0, fats: 3.0, emoji: '🥞' },
+    { id: 113, name: 'Pesarattu', calories: 140, protein: 7.0, carbs: 24.0, fats: 1.5, emoji: '🌿' },
+    { id: 114, name: 'Ragi Dosa', calories: 150, protein: 5.0, carbs: 28.0, fats: 2.0, emoji: '🌾' },
+    { id: 115, name: 'Appam', calories: 152, protein: 2.5, carbs: 32.0, fats: 1.5, emoji: '🥞' },
+    { id: 116, name: 'Puttu', calories: 180, protein: 4.0, carbs: 38.0, fats: 0.8, emoji: '🍚' },
+    { id: 117, name: 'Avial', calories: 85, protein: 2.0, carbs: 7.0, fats: 5.0, emoji: '🥗' },
+    { id: 118, name: 'Cabbage Poriyal', calories: 90, protein: 2.0, carbs: 8.0, fats: 5.0, emoji: '🥬' },
+    { id: 119, name: 'Fish Curry', calories: 120, protein: 14.0, carbs: 3.0, fats: 5.0, emoji: '🐟' },
+    { id: 120, name: 'Chicken Chettinad', calories: 165, protein: 18.0, carbs: 5.0, fats: 7.0, emoji: '🍛' },
+    { id: 121, name: 'Parotta', calories: 320, protein: 6.0, carbs: 48.0, fats: 10.0, emoji: '🥐' }
+  ]
+
+  const filteredFoods = useMemo(() => {
+    const term = foodSearch.trim().toLowerCase()
+    if (!term) return foodDatabase
+    return foodDatabase.filter(f => f.name.toLowerCase().includes(term))
+  }, [foodSearch])
+
+  const addItemToSelection = (food) => {
+    setSelectedItems(prev => {
+      const exists = prev.find(it => it.id === food.id)
+      if (exists) return prev
+      return [...prev, { ...food, grams: 100 }]
+    })
+  }
+
+  const updateItemGrams = (id, grams) => {
+    const g = Math.max(0, Number(grams) || 0)
+    setSelectedItems(prev => prev.map(it => it.id === id ? { ...it, grams: g } : it))
+  }
+
+  const removeItem = (id) => {
+    setSelectedItems(prev => prev.filter(it => it.id !== id))
+  }
+
+  const scaleMacros = (food, grams) => {
+    const m = grams / 100
+    return {
+      calories: Math.round(food.calories * m),
+      protein: Math.round(food.protein * m * 10) / 10,
+      carbs: Math.round(food.carbs * m * 10) / 10,
+      fats: Math.round(food.fats * m * 10) / 10,
     }
-  ])
+  }
+
+  const saveMealFromSelection = () => {
+    if (!selectedItems.length) return
+    const now = new Date()
+    const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+    const foods = selectedItems.map(it => ({
+      name: it.name,
+      ...scaleMacros(it, it.grams),
+    }))
+    addMeal(selectedDate, { time, type: newMealType, foods })
+    setIsModalOpen(false)
+    setSelectedItems([])
+    setFoodSearch('')
+  }
+
+  const meals = (state.diaryByDate[selectedDate]?.meals) || []
 
   const getMealTypeIcon = (type) => {
     const icons = {
@@ -86,17 +122,8 @@ const MealDiary = () => {
     return colors[type] || 'from-gray-400 to-gray-500'
   }
 
-  const getTotalMacros = () => {
-    return meals.reduce((totals, meal) => ({
-      calories: totals.calories + meal.totalCalories,
-      protein: totals.protein + meal.totalProtein,
-      carbs: totals.carbs + meal.totalCarbs,
-      fats: totals.fats + meal.totalFats
-    }), { calories: 0, protein: 0, carbs: 0, fats: 0 })
-  }
-
-  const totalMacros = getTotalMacros()
-  const dailyTargets = { calories: 2200, protein: 120, carbs: 220, fats: 80 }
+  const totalMacros = useMemo(() => computeTotalsForDate(selectedDate), [state, selectedDate])
+  const dailyTargets = state.targets.calories ? state.targets : { calories: 2200, protein: 120, carbs: 220, fats: 80 }
 
   const getProgressPercentage = (current, target) => {
     return Math.min((current / target) * 100, 100)
@@ -151,6 +178,7 @@ const MealDiary = () => {
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
+            onClick={() => setIsModalOpen(true)}
             className="flex items-center space-x-2 px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors"
           >
             <Plus className="w-5 h-5" />
@@ -305,6 +333,7 @@ const MealDiary = () => {
                         <motion.button
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.9 }}
+                          onClick={() => removeMeal(selectedDate, meal.id)}
                           className="p-2 text-red-500 hover:text-red-700 transition-colors"
                         >
                           <Trash2 className="w-5 h-5" />
@@ -314,7 +343,7 @@ const MealDiary = () => {
                     
                     {/* Food items */}
                     <div className="space-y-3 mb-4">
-                      {meal.foods.map((food, foodIndex) => (
+                      {(meal.foods || []).map((food, foodIndex) => (
                         <div key={foodIndex} className="flex items-center justify-between py-2 px-3 bg-emerald-50 rounded-lg">
                           <span className="font-medium text-emerald-800">{food.name}</span>
                           <span className="text-sm text-gray-600">
@@ -329,10 +358,22 @@ const MealDiary = () => {
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-emerald-800">Meal Total:</span>
                         <div className="flex space-x-4 text-sm">
-                          <span className="text-emerald-600 font-medium">{meal.totalCalories} cal</span>
-                          <span className="text-blue-600">{meal.totalProtein}g protein</span>
-                          <span className="text-amber-600">{meal.totalCarbs}g carbs</span>
-                          <span className="text-rose-600">{meal.totalFats}g fats</span>
+                          {(() => {
+                            const totals = (meal.foods || []).reduce((t, f) => ({
+                              calories: t.calories + Number(f.calories||0),
+                              protein: t.protein + Number(f.protein||0),
+                              carbs: t.carbs + Number(f.carbs||0),
+                              fats: t.fats + Number(f.fats||0),
+                            }), { calories:0, protein:0, carbs:0, fats:0 })
+                            return (
+                              <>
+                                <span className="text-emerald-600 font-medium">{totals.calories} cal</span>
+                                <span className="text-blue-600">{totals.protein.toFixed(1)}g protein</span>
+                                <span className="text-amber-600">{totals.carbs.toFixed(1)}g carbs</span>
+                                <span className="text-rose-600">{totals.fats.toFixed(1)}g fats</span>
+                              </>
+                            )
+                          })()}
                         </div>
                       </div>
                     </div>
@@ -398,6 +439,98 @@ const MealDiary = () => {
           </motion.div>
         </div>
       </div>
+
+      {/* Add Meal Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setIsModalOpen(false)} />
+          <div className="relative w-full max-w-3xl bg-white/95 backdrop-blur-sm rounded-2xl border border-emerald-200 shadow-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-emerald-800">Add Meal</h3>
+              <button onClick={() => setIsModalOpen(false)} className="p-2 rounded-lg hover:bg-emerald-50">
+                <X className="w-5 h-5 text-emerald-700" />
+              </button>
+            </div>
+
+            {/* Meal type selector */}
+            <div className="mb-4">
+              <div className="grid grid-cols-4 gap-2">
+                {['breakfast','lunch','dinner','snack'].map(t => (
+                  <button
+                    key={t}
+                    onClick={() => setNewMealType(t)}
+                    className={`py-2 rounded-xl border text-sm font-semibold ${newMealType===t ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50'}`}
+                  >
+                    {t.charAt(0).toUpperCase()+t.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Food search and list */}
+              <div>
+                <div className="relative mb-3">
+                  <Search className="w-5 h-5 text-emerald-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={foodSearch}
+                    onChange={(e)=>setFoodSearch(e.target.value)}
+                    placeholder="Search foods..."
+                    className="w-full pl-10 pr-3 py-2 rounded-xl border-2 border-emerald-200 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div className="max-h-64 overflow-auto space-y-2">
+                  {filteredFoods.map(food => (
+                    <div key={food.id} className="flex items-center justify-between p-3 rounded-xl border border-emerald-200 hover:border-emerald-300">
+                      <div className="flex items-center space-x-3">
+                        <span className="text-2xl">{food.emoji}</span>
+                        <div>
+                          <div className="font-semibold text-emerald-800">{food.name}</div>
+                          <div className="text-xs text-gray-600">{food.calories} cal • {food.protein}g P • {food.carbs}g C • {food.fats}g F (per 100g)</div>
+                        </div>
+                      </div>
+                      <button onClick={()=>addItemToSelection(food)} className="px-3 py-1 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">Add</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Selected items */}
+              <div>
+                <div className="font-semibold text-emerald-800 mb-2">Selected Items</div>
+                {selectedItems.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-emerald-200 text-sm text-gray-600">No items selected yet.</div>
+                ) : (
+                  <div className="space-y-3 max-h-64 overflow-auto">
+                    {selectedItems.map(it => {
+                      const scaled = scaleMacros(it, it.grams)
+                      return (
+                        <div key={it.id} className="p-3 rounded-xl border border-emerald-200">
+                          <div className="flex items-center justify-between">
+                            <div className="font-semibold text-emerald-800">{it.name}</div>
+                            <button onClick={()=>removeItem(it.id)} className="text-red-500 hover:text-red-700 text-sm">Remove</button>
+                          </div>
+                          <div className="flex items-center gap-3 mt-2">
+                            <label className="text-xs text-gray-600">Grams</label>
+                            <input type="number" value={it.grams} onChange={(e)=>updateItemGrams(it.id, e.target.value)} className="w-24 px-2 py-1 rounded-lg border border-emerald-200 focus:border-emerald-500 focus:outline-none text-sm" />
+                            <div className="ml-auto text-xs text-gray-700">{scaled.calories} cal • {scaled.protein}g P • {scaled.carbs}g C • {scaled.fats}g F</div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-5 flex justify-end gap-3">
+              <button onClick={()=>setIsModalOpen(false)} className="px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50">Cancel</button>
+              <button onClick={saveMealFromSelection} disabled={!selectedItems.length} className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 disabled:opacity-50">Save Meal</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

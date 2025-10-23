@@ -2,20 +2,18 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft, AlertTriangle, Plus, Star, TrendingUp, Target, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const MacroDoctor = () => {
   const navigate = useNavigate()
   const [selectedSuggestion, setSelectedSuggestion] = useState(null)
+  const { addMeal, addFoodToMeal, computeTotalsForDate, state } = useAppState()
 
   // Sample current nutrition status
-  const currentMacros = {
-    calories: 1850,
-    protein: 95,
-    carbs: 180,
-    fats: 65
-  }
+  const totals = computeTotalsForDate()
+  const currentMacros = totals
 
-  const dailyTargets = {
+  const dailyTargets = state.targets.calories ? state.targets : {
     calories: 2200,
     protein: 120,
     carbs: 220,
@@ -312,6 +310,21 @@ const MacroDoctor = () => {
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      // Add as a new meal (quick add)
+                      addMeal(new Date().toISOString().split('T')[0], {
+                        time: 'now',
+                        type: 'snack',
+                        foods: [{
+                          name: suggestion.name,
+                          calories: suggestion.calories,
+                          protein: suggestion.protein,
+                          carbs: suggestion.carbs,
+                          fats: suggestion.fats,
+                        }]
+                      })
+                    }}
                     className="w-full py-2 bg-white/20 hover:bg-white/30 rounded-xl font-semibold transition-colors flex items-center justify-center space-x-2"
                   >
                     <Plus className="w-4 h-4" />

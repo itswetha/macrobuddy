@@ -1,15 +1,20 @@
 import { motion } from 'framer-motion'
-import { LogOut, Lock, Calculator, Utensils, BookOpen, Zap, Flame, TrendingUp, Target, Activity } from 'lucide-react'
+import { LogOut, Lock, Calculator, Utensils, BookOpen, Zap, Flame, TrendingUp } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const Dashboard = () => {
   const navigate = useNavigate()
+  const { state, logout, computeTotalsForDate } = useAppState()
+
+  const todayTotals = computeTotalsForDate()
+  const targets = state.targets
 
   const macroData = [
-    { name: 'Calories', current: 1850, target: 2200, color: 'emerald', icon: '🔥' },
-    { name: 'Protein', current: 95, target: 120, color: 'blue', icon: '🥩' },
-    { name: 'Carbs', current: 180, target: 220, color: 'amber', icon: '🍞' },
-    { name: 'Fats', current: 65, target: 80, color: 'rose', icon: '🥑' }
+    { name: 'Calories', current: todayTotals.calories, target: targets.calories || 0, color: 'emerald', icon: '🔥' },
+    { name: 'Protein', current: todayTotals.protein, target: targets.protein || 0, color: 'blue', icon: '🥩' },
+    { name: 'Carbs', current: todayTotals.carbs, target: targets.carbs || 0, color: 'amber', icon: '🍞' },
+    { name: 'Fats', current: todayTotals.fats, target: targets.fats || 0, color: 'rose', icon: '🥑' }
   ]
 
   const features = [
@@ -61,7 +66,7 @@ const Dashboard = () => {
         >
           <div>
             <h1 className="text-4xl font-bold text-emerald-800 mb-2">
-              Welcome back, User! 👋
+              Welcome back, {state.auth.username || 'User'}! 👋
             </h1>
             <p className="text-lg text-emerald-600">
               Your daily nutrition command center
@@ -70,7 +75,7 @@ const Dashboard = () => {
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => navigate('/')}
+            onClick={() => { logout(); navigate('/') }}
             className="flex items-center space-x-2 px-4 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-colors"
           >
             <LogOut className="w-5 h-5" />

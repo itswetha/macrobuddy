@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Calculator, Target, Zap, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const HealthBlueprint = () => {
   const navigate = useNavigate()
@@ -14,6 +15,7 @@ const HealthBlueprint = () => {
   })
   const [results, setResults] = useState(null)
   const [isCalculating, setIsCalculating] = useState(false)
+  const { saveTargets } = useAppState()
 
   const activityLevels = {
     sedentary: { label: 'Sedentary (little/no exercise)', multiplier: 1.2 },
@@ -316,7 +318,10 @@ const HealthBlueprint = () => {
                 <motion.button
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate('/dashboard')}
+                  onClick={() => {
+                    saveTargets(results)
+                    navigate('/dashboard')
+                  }}
                   className="px-8 py-3 bg-gradient-to-r from-emerald-500 to-green-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
                 >
                   Save to Dashboard

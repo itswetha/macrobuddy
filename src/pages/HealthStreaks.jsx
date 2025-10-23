@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Flame, Trophy, Calendar, Target, Star, Zap } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useAppState } from '../state/AppState.jsx'
 
 const HealthStreaks = () => {
   const navigate = useNavigate()
-  const [currentStreak] = useState(12)
-  const [longestStreak] = useState(28)
+  const { state } = useAppState()
+  const currentStreak = state.streaks.current
+  const longestStreak = state.streaks.longest
 
   // Sample badge data
   const badges = [
@@ -16,37 +18,21 @@ const HealthStreaks = () => {
     { id: 4, name: 'Year Legend', description: '365 days streak', icon: '💎', days: 365, unlocked: false, color: 'from-gray-300 to-gray-400' }
   ]
 
-  // Sample calendar data (28 days)
-  const calendarData = [
-    { day: 1, status: 'completed', date: '2024-01-01' },
-    { day: 2, status: 'completed', date: '2024-01-02' },
-    { day: 3, status: 'completed', date: '2024-01-03' },
-    { day: 4, status: 'completed', date: '2024-01-04' },
-    { day: 5, status: 'completed', date: '2024-01-05' },
-    { day: 6, status: 'completed', date: '2024-01-06' },
-    { day: 7, status: 'completed', date: '2024-01-07' },
-    { day: 8, status: 'completed', date: '2024-01-08' },
-    { day: 9, status: 'completed', date: '2024-01-09' },
-    { day: 10, status: 'completed', date: '2024-01-10' },
-    { day: 11, status: 'completed', date: '2024-01-11' },
-    { day: 12, status: 'completed', date: '2024-01-12' },
-    { day: 13, status: 'missed', date: '2024-01-13' },
-    { day: 14, status: 'missed', date: '2024-01-14' },
-    { day: 15, status: 'completed', date: '2024-01-15' },
-    { day: 16, status: 'completed', date: '2024-01-16' },
-    { day: 17, status: 'completed', date: '2024-01-17' },
-    { day: 18, status: 'completed', date: '2024-01-18' },
-    { day: 19, status: 'completed', date: '2024-01-19' },
-    { day: 20, status: 'completed', date: '2024-01-20' },
-    { day: 21, status: 'completed', date: '2024-01-21' },
-    { day: 22, status: 'completed', date: '2024-01-22' },
-    { day: 23, status: 'completed', date: '2024-01-23' },
-    { day: 24, status: 'completed', date: '2024-01-24' },
-    { day: 25, status: 'completed', date: '2024-01-25' },
-    { day: 26, status: 'completed', date: '2024-01-26' },
-    { day: 27, status: 'completed', date: '2024-01-27' },
-    { day: 28, status: 'completed', date: '2024-01-28' }
-  ]
+  const calendarData = useMemo(() => {
+    const today = new Date()
+    const start = new Date(today)
+    start.setDate(today.getDate() - 27)
+    const days = []
+    for (let i = 0; i < 28; i++) {
+      const d = new Date(start)
+      d.setDate(start.getDate() + i)
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+      const has = !!state.streaks.activeDates[key]
+      const status = has ? 'completed' : (d > today ? 'future' : 'missed')
+      days.push({ day: i + 1, date: key, status })
+    }
+    return days
+  }, [state.streaks.activeDates])
 
   const getStatusColor = (status) => {
     const colors = {
